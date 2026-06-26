@@ -1,0 +1,66 @@
+name: Publish GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: mod_version to publish, for example 2.4.11-forge-mc1.20.1
+        required: true
+        type: string
+      tag:
+        description: Git tag to create or update. Defaults to v{version}.
+        required: false
+        type: string
+      release_notes:
+        description: Release notes body
+        required: false
+        type: string
+      draft:
+        description: Create the release as a draft
+        required: true
+        default: true
+        type: boolean
+      prerelease:
+        description: Mark the release as a prerelease
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release artifacts
+        run: bash ./gradlew build -Pmod_version="${{ inputs.version }}"
+
+      - name: Verify release jar
+        run: test -f "build/libs/simplebedrockmodel-${{ inputs.version }}.jar"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || format('v{0}', inputs.version) }}
+          name: SimpleBedrockModel ${{ inputs.version }}
+          body: ${{ inputs.release_notes }}
+          draft: ${{ inputs.draft }}
+          prerelease: ${{ inputs.prerelease }}
+          files: |
+            build/libs/simplebedrockmodel-${{ inputs.version }}.jar
+            build/libs/simplebedrockmodel-${{ inputs.version }}-sources.jar

@@ -1,0 +1,44 @@
+name: Build Point Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: mod_version to build, for example 2.4.11-forge-mc1.20.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build point release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release artifacts
+        run: bash ./gradlew build -Pmod_version="${{ inputs.version }}"
+
+      - name: Verify release jar
+        run: test -f "build/libs/simplebedrockmodel-${{ inputs.version }}.jar"
+
+      - name: Upload point release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: simplebedrockmodel-${{ inputs.version }}
+          path: |
+            build/libs/simplebedrockmodel-${{ inputs.version }}.jar
+            build/libs/simplebedrockmodel-${{ inputs.version }}-sources.jar

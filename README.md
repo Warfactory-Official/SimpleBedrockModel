@@ -15,6 +15,18 @@
 - ✅ **Resource Pack Support**: Load models and animations from resource packs
 - ⌛ **SnowStorm Particle Support**: In progress...
 
+## Release Pipeline
+
+GitHub Actions workflows are split so each release step can be run independently from the Actions tab:
+
+- `CI`: automatic build/test on pushes and pull requests, with an optional manual `mod_version` override.
+- `Build Point Release`: manually builds a versioned release jar and sources jar without publishing.
+- `Publish GitHub Release`: manually builds and publishes the jar and sources jar to a GitHub release.
+- `Publish Modrinth`: manually builds and publishes to Modrinth.
+- `Publish CurseForge`: manually builds and publishes to CurseForge.
+
+Manual release workflows take a `version` input that overrides `mod_version`, for example `2.4.11-forge-mc1.20.1`. Publishing needs repository secrets named `MODRINTH_TOKEN` and/or `CURSEFORGE_TOKEN`. CurseForge also needs its numeric project ID entered when the workflow is run.
+
 ## 🚀 Quick Start
 
 ### For Mod Developers
