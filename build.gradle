@@ -126,7 +126,8 @@ dependencies {
 //        jarJar.ranged(it, "[3.30.2-GA,)")
 //    }
 
-    implementation fg.deobf("maven.modrinth:acceleratedrendering:1.0.9-1.20.1-alpha")
+    // 原 maven.modrinth:acceleratedrendering 已从 Modrinth 下架，改用其续作 "Accelerated Rendering: Turned"（同版本、同 com.github.argon4w.acceleratedrendering 包）
+    implementation fg.deobf("maven.modrinth:accelerated-rendering-turned:1.0.9-1.20.1-a")
     runtimeOnly fg.deobf("curse.maven:configured-457570:5180900")
 
     // 测试用mod
