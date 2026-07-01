@@ -1,0 +1,82 @@
+name: Snapshots
+
+# The 1.20.1 modpack tracks this fork's `1.20.1-fp` branch. On every push to it
+# this builds the mod and publishes a rolling `snapshots` prerelease, then pings
+# warfactory-lite to rebuild.
+#
+# The modpack dispatch is folded into this job on purpose: a standalone
+# `release: published` workflow only runs from the repo's DEFAULT branch, and the
+# 1.20.1 work lives on `1.20.1-fp`, so relying on the release event would never
+# fire. Doing the dispatch here keeps it tied to the branch that matters.
+#
+# `pakku --gh` selects the newest release by date (prereleases included) and its
+# main jar (skipping -sources), so this snapshot supersedes the older tagged
+# release the modpack was pinned to.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 1.20.1-fp ]
+
+concurrency:
+  group: snapshots
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: bash ./gradlew build
+
+      # Main jar only (jarJar embeds deps into it); exclude -sources / -dev / -slim.
+      - name: Locate snapshot jar
+        id: jar
+        run: |
+          JAR=$(find build/libs -maxdepth 1 -name 'simplebedrockmodel-*.jar' \
+            ! -name '*-sources.jar' ! -name '*-dev.jar' ! -name '*-slim.jar' | head -n1)
+          if [ -z "$JAR" ]; then echo "::error::No publishable jar in build/libs"; exit 1; fi
+          echo "Found: $JAR"
+          echo "path=$JAR" >> "$GITHUB_OUTPUT"
+
+      - name: Publish rolling snapshot release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete snapshots --yes --cleanup-tag || true
+          gh release create snapshots "${{ steps.jar.outputs.path }}" \
+            --target "$GITHUB_SHA" \
+            --title "Snapshots" \
+            --notes "Rolling snapshot build of \`${GITHUB_REF_NAME}\` @ ${GITHUB_SHA}." \
+            --prerelease
+
+      - name: Trigger warfactory-lite rebuild
+        env:
+          TOKEN: ${{ secrets.MODPACK_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::MODPACK_DISPATCH_TOKEN not set - skipping modpack rebuild trigger"
+            exit 0
+          fi
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/Warfactory-Official/warfactory-lite/dispatches \
+            -d "{\"event_type\":\"wf-mod-updated\",\"client_payload\":{\"repo\":\"${GITHUB_REPOSITORY}\",\"tag\":\"snapshots\",\"ref\":\"${GITHUB_REF_NAME}\"}}"
+          echo "Dispatched wf-mod-updated to warfactory-lite"
